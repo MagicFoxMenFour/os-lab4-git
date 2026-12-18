@@ -1,4 +1,4 @@
-name: Bash Script CI
+name: CI and Docker Build
 on:
   push:
     branches: [main]
@@ -18,3 +18,15 @@ jobs:
           output=$(./app_calculator.sh 5 10)
           echo "$output"
           [[ "$output" == "Сумма: 15" ]]
+  docker-build:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t my-app:${{ github.sha }} .
+      - name: Test HTTP server
+        run: |
+          docker run -d -p 127.0.0.1:8080:8080 --name test_app my-app:${{ github.sha }}
+          trap 'docker rm -f test_app' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 --fail http://localhost:8080/ | grep -F server.py
